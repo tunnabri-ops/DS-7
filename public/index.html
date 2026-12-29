@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DS-7 — design audit studio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>DS-7</h1>
+    <p class="lede">Paste HTML or CSS. Get a deterministic design audit —
+      contrast, accessibility, responsive risks and the usual AI-design tells —
+      ranked P0 (blocking) to P3 (polish). No model, no API key.</p>
+    <label for="source">Source</label>
+    <textarea id="source" rows="16" spellcheck="false"
+      placeholder="Paste a page or stylesheet here…"></textarea>
+    <div class="row">
+      <button id="audit" type="button">Audit</button>
+      <button id="sample" type="button" class="quiet">Load a sloppy sample</button>
+      <span id="score" role="status"></span>
+    </div>
+    <section id="results" aria-live="polite"></section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
