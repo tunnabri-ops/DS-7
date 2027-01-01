@@ -194,3 +194,15 @@ test('contrastRatio composites translucent text over its background', () => {
   const r = auditText('.note { color: rgba(0,0,0,0.5); background-color: #ffffff; }');
   assert.ok(ids(r).includes('low-contrast'));
 });
+test('wrapped labels and decorative images are not false positives', () => {
+  const r = auditText(
+    '<html lang="en"><head><meta name="viewport" content="width=device-width"></head><body>' +
+    '<label>Email <input type="email"></label>' +
+    '<img src="divider.png" role="presentation">' +
+    '<img src="texture.png" aria-hidden="true">' +
+    '</body></html>');
+  assert.ok(!ids(r).includes('input-label'));
+  assert.ok(!ids(r).includes('img-alt'));
+  const bare = auditText('<html lang="en"><body><label>Email</label><input type="email"></body></html>');
+  assert.ok(ids(bare).includes('input-label'));
+});

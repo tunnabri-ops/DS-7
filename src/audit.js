@@ -361,16 +361,22 @@ function auditText(source, options = {}) {
         'Add <meta name="viewport" content="width=device-width, initial-scale=1">.');
     }
     for (const m of text.matchAll(/<img\b[^>]*>/gi)) {
-      if (!/\balt\s*=/.test(m[0])) {
-        add('img-alt', m[0].slice(0, 80), m.index, 'Add alt text, or alt="" for purely decorative images.');
-      }
+      // Decorative images marked as such need no alt.
+      if (/\balt\s*=/.test(m[0])) continue;
+      if (/\brole=["'](presentation|none)["']/i.test(m[0])) continue;
+      if (/\baria-hidden=["']true["']/i.test(m[0])) continue;
+      add('img-alt', m[0].slice(0, 80), m.index, 'Add alt text, or alt="" for purely decorative images.');
     }
     const labelFors = new Set([...text.matchAll(/<label[^>]+for=["']([^"']+)["']/gi)].map((m) => m[1]));
+    // A control wrapped in its <label> is labelled too.
+    const labelRanges = [...text.matchAll(/<label\b[^>]*>[\s\S]*?<\/label>/gi)]
+      .map((m) => [m.index, m.index + m[0].length]);
+    const wrappedInLabel = (index) => labelRanges.some(([a, b]) => index > a && index < b);
     for (const m of text.matchAll(/<(input|select|textarea)\b[^>]*>/gi)) {
       const tag = m[0];
       if (/type=["'](hidden|submit|button|reset)["']/i.test(tag)) continue;
       const id = (tag.match(/\bid=["']([^"']+)["']/) || [])[1];
-      if (!/aria-label|aria-labelledby/.test(tag) && !(id && labelFors.has(id))) {
+      if (!/aria-label|aria-labelledby/.test(tag) && !(id && labelFors.has(id)) && !wrappedInLabel(m.index)) {
         add('input-label', tag.slice(0, 80), m.index,
           'Pair the control with a <label for="...">; a placeholder is not a label.');
       }
