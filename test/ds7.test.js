@@ -182,3 +182,15 @@ test('studio server audits over HTTP', async () => {
     server.close();
   }
 });
+test('parseColor handles percentage channels and alpha', () => {
+  assert.deepStrictEqual(parseColor('rgb(100% 0% 0%)'), { r: 255, g: 0, b: 0 });
+  assert.deepStrictEqual(parseColor('rgb(0 0 0 / 50%)'), { r: 0, g: 0, b: 0, a: 0.5 });
+  assert.strictEqual(parseColor('#00000080').a, 128 / 255);
+});
+test('contrastRatio composites translucent text over its background', () => {
+  // 50% black on white paints as mid-gray, far below opaque black's 21:1.
+  const ratio = contrastRatio('rgba(0, 0, 0, 0.5)', '#ffffff');
+  assert.ok(ratio > 3 && ratio < 4.5, `expected ~3.9, got ${ratio}`);
+  const r = auditText('.note { color: rgba(0,0,0,0.5); background-color: #ffffff; }');
+  assert.ok(ids(r).includes('low-contrast'));
+});

@@ -96,7 +96,7 @@ UI files and fix findings in severity order. Or wire up the MCP server:
 ## Tests
 
 ```bash
-npm test   # node --test, 22 tests, zero dependencies
+npm test   # node --test, 24 tests, zero dependencies
 ```
 
 ## License

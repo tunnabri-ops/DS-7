@@ -27,19 +27,50 @@ function parseColor(raw) {
     let h = m[1];
     if (h.length === 3 || h.length === 4) h = h.split('').map((c) => c + c).join('');
     if (h.length >= 6) {
-      return {
+      const c = {
         r: parseInt(h.slice(0, 2), 16),
         g: parseInt(h.slice(2, 4), 16),
         b: parseInt(h.slice(4, 6), 16),
       };
+      if (h.length === 8) {
+        const a = parseInt(h.slice(6, 8), 16) / 255;
+        if (a < 1) c.a = a;
+      }
+      return c;
     }
     return null;
   }
-  m = s.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/);
-  if (m) return { r: +m[1], g: +m[2], b: +m[3] };
-  m = s.match(/^hsla?\(\s*([\d.]+)(?:deg)?[\s,]+([\d.]+)%[\s,]+([\d.]+)%/);
-  if (m) return hslToRgb(+m[1], +m[2] / 100, +m[3] / 100);
+  // rgb()/rgba(): comma or space syntax, 0-255 or percentage channels,
+  // optional alpha after a comma or slash: rgb(0 0 0 / 50%).
+  m = s.match(/^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/);
+  if (m) {
+    const chan = (v) => (v.endsWith('%') ? Math.round(parseFloat(v) * 2.55) : +v);
+    const c = { r: chan(m[1]), g: chan(m[2]), b: chan(m[3]) };
+    const a = parseAlpha(m[4]);
+    if (a !== null && a < 1) c.a = a;
+    return c;
+  }
+  m = s.match(/^hsla?\(\s*([\d.]+)(?:deg)?[\s,]+([\d.]+)%[\s,]+([\d.]+)%(?:\s*[,/]\s*([\d.]+%?))?\s*\)/);
+  if (m) {
+    const c = hslToRgb(+m[1], +m[2] / 100, +m[3] / 100);
+    const a = parseAlpha(m[4]);
+    if (a !== null && a < 1) c.a = a;
+    return c;
+  }
   return null;
+}
+
+function parseAlpha(v) {
+  if (v == null) return null;
+  const n = v.endsWith('%') ? parseFloat(v) / 100 : parseFloat(v);
+  return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
+}
+
+// Flatten a translucent colour over an opaque backdrop.
+function compositeOver(fg, bg) {
+  if (fg.a == null || fg.a >= 1) return fg;
+  const mix = (f, b) => Math.round(f * fg.a + b * (1 - fg.a));
+  return { r: mix(fg.r, bg.r), g: mix(fg.g, bg.g), b: mix(fg.b, bg.b) };
 }
 
 function hslToRgb(h, s, l) {
@@ -78,8 +109,12 @@ function contrastRatio(a, b) {
   const ca = typeof a === 'string' ? parseColor(a) : a;
   const cb = typeof b === 'string' ? parseColor(b) : b;
   if (!ca || !cb) return null;
-  const l1 = luminance(ca);
-  const l2 = luminance(cb);
+  // Translucent text is judged as painted on its background; a translucent
+  // background is flattened over white, the usual page backdrop.
+  const bgFlat = compositeOver(cb, { r: 255, g: 255, b: 255 });
+  const fgFlat = compositeOver(ca, bgFlat);
+  const l1 = luminance(fgFlat);
+  const l2 = luminance(bgFlat);
   const hi = Math.max(l1, l2);
   const lo = Math.min(l1, l2);
   return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
@@ -220,7 +255,7 @@ function auditText(source, options = {}) {
       const need = large ? 3 : 4.5;
       if (ratio !== null && ratio < need) {
         add('low-contrast',
-          `${sel}: ${toHex(fg)} on ${toHex(bg)} is ${ratio}:1, needs ${need}:1`,
+          `${sel}: ${toHex(compositeOver(fg, compositeOver(bg, { r: 255, g: 255, b: 255 })))} on ${toHex(bg)} is ${ratio}:1, needs ${need}:1`,
           block.index,
           'Darken the text or lighten the background until the pair passes AA.');
       }
